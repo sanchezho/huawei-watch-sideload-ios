@@ -1,0 +1,33 @@
+<div class="container">
+    <div class="menu" show="{{view == 'menu'}}">
+        <text class="title">Muse</text>
+        <div class="button" onclick="askDay">
+            <text class="label">¿Cómo va mi día?</text>
+        </div>
+        <div class="button" onclick="askMatters">
+            <text class="label">Asuntos de hoy</text>
+        </div>
+        <div class="button" onclick="askDeadline">
+            <text class="label">Próximo vencimiento</text>
+        </div>
+        <div class="button" onclick="askHello">
+            <text class="label">Salúdame</text>
+        </div>
+        <text class="status">{{status}}</text>
+    </div>
+    <div class="answer" show="{{view == 'answer'}}">
+        <text class="answer-text">{{answerText}}</text>
+        <text class="page-label">{{pageLabel}}</text>
+        <div class="nav">
+            <div class="nav-button" show="{{hasPrev}}" onclick="prevPage">
+                <text class="nav-label">Anterior</text>
+            </div>
+            <div class="nav-button" show="{{hasNext}}" onclick="nextPage">
+                <text class="nav-label">Siguiente</text>
+            </div>
+            <div class="nav-button" onclick="backToMenu">
+                <text class="nav-label">Volver</text>
+            </div>
+        </div>
+    </div>
+</div>
