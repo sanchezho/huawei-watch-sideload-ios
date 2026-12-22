@@ -35,9 +35,12 @@ final class MuseFeature: WatchFeature, ObservableObject {
     }
 
     func handle(_ message: [String: Any], from package: String) async -> Bool {
-        guard message["t"] as? String == "muse",
-              let question = message["q"] as? String,
-              let bridge = host?.bridge(for: package) else { return false }
+        guard message["t"] as? String == "muse", let question = message["q"] as? String else { return false }
+        guard let bridge = host?.bridge(for: package) else {
+            host?.log(.error, "⌚ Muse: sin bridge para '\(package)'")
+            return false
+        }
+        host?.log(.info, "⌚ Muse handle from '\(package)' tokenSet=\(token != Self.tokenPlaceholder)")
 
         guard token != Self.tokenPlaceholder else {
             status = "Falta el token (Features → Muse)"

@@ -190,15 +190,21 @@ final class WatchLink: NSObject, ObservableObject {
         }
         session.onAppMessage = { [weak self] source, data in
             guard let self else { return }
+            self.append(.info, "P2P rx source='\(source)' bytes=\(data.count) head=\(String(decoding: data.prefix(80), as: UTF8.self))")
             if source == NotificationIcon.watchPackage {
                 self.notificationIconMessage(data)
                 return
             }
-            guard let bridge = self.bridge(for: source) else {
-                self.append(.info, L("P2P data from \(source) (\(data.count) bytes), this package is not bundled in the app", "Saatten P2P veri: \(source) (\(data.count) bayt), bu paket uygulamanın içinde yok"))
-                return
+            var package = source
+            if self.bridge(for: source) == nil {
+                guard let fallback = self.fallbackPackage(for: source) else {
+                    self.append(.info, L("P2P data from \(source) (\(data.count) bytes), this package is not bundled in the app", "Saatten P2P veri: \(source) (\(data.count) bayt), bu paket uygulamanın içinde yok"))
+                    return
+                }
+                self.append(.info, "P2P source '\(source)' sin bridge; se usa '\(fallback)'")
+                package = fallback
             }
-            bridge.receive(from: source, data: data)
+            self.bridge(for: package)?.receive(from: package, data: data)
         }
         for feature in features { feature.attach(to: self) }
         append(.info, L("Features: ", "Özellikler: ") + features.map { String(describing: type(of: $0)) }.joined(separator: ", ")
@@ -213,11 +219,20 @@ final class WatchLink: NSObject, ObservableObject {
 
     // A message goes first to the features that know its package, then to the generic ones (e.g. HelloFeature)
     private func route(_ message: [String: Any], from package: String) {
-        let ordered = features.filter { $0.watchPackages.contains(package) } + features.filter { $0.watchPackages.isEmpty }
+        let known = features.filter { $0.watchPackages.contains(package) }
+        let generic = features.filter { $0.watchPackages.isEmpty }
+        let rest = features.filter { f in !f.watchPackages.isEmpty && !f.watchPackages.contains(package) }
         inBackground("Watch app") {
-            for feature in ordered where await feature.handle(message, from: package) { return }
+            for feature in known + generic + rest where await feature.handle(message, from: package) { return }
             self.append(.info, L("Unhandled message from \(package): \(message["t"] ?? "?")", "\(package) uygulamasından işlenmeyen mesaj: \(message["t"] ?? "?")"))
         }
+    }
+
+    // Source that matches no bundled app: use the package of a feature (with a bridge) that looks like it, or the only one
+    private func fallbackPackage(for source: String) -> String? {
+        let candidates = features.flatMap(\.watchPackages).filter { bridge(for: $0) != nil }
+        if let near = candidates.first(where: { !source.isEmpty && ($0.contains(source) || source.contains($0)) }) { return near }
+        return Set(candidates).count == 1 ? candidates.first : nil
     }
 
     var logText: String {

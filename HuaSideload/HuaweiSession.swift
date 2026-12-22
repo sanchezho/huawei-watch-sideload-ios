@@ -238,6 +238,12 @@ final class HuaweiSession {
             handleUpload(packet.commandId, tlv)
             return
         }
+        if packet.serviceId == P2P.serviceId {
+            let parsed = packet.tlv.flatMap { P2P.parse($0) }
+            if !isPaired || parsed == nil {
+                log(.info, "P2P ignored: isPaired=\(isPaired) parsed=\(parsed != nil) cmd=0x\(String(packet.commandId, radix: 16))")
+            }
+        }
         if isPaired, packet.serviceId == P2P.serviceId, let tlv = packet.tlv, let message = P2P.parse(tlv) {
             handleP2P(message)
             return
@@ -1113,6 +1119,7 @@ final class HuaweiSession {
     }
 
     private func handleP2P(_ message: P2P.Message) {
+        log(.info, "P2P rx kind=\(message.kind) src='\(message.source)' dst='\(message.destination)' seq=\(message.sequence) data=\(message.data?.count ?? -1)B")
         // A data message started by the watch may carry the same sequence number as one of our pending requests; it is not a reply
         if message.kind != P2P.Kind.data, let waiter = p2pWaiters.removeValue(forKey: message.sequence) {
             waiter.resume(returning: message)
