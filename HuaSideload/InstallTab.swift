@@ -77,7 +77,8 @@ struct InstallTab: View {
                          "Dosyalardan eklenen uygulamalar bu listede kalır; çıkarmak için sola kaydır."))
             }
         }
-        .fileImporter(isPresented: $pickingApp, allowedContentTypes: [.data]) { result in
+        // .item, not .data: another app may declare .bin with a UTType that does not conform to public.data, leaving signed apps greyed out; the importer validates content.
+        .fileImporter(isPresented: $pickingApp, allowedContentTypes: [.item]) { result in
             if case .success(let url) = result { link.importWatchApp(url) }
         }
     }
@@ -317,7 +318,7 @@ struct InstallTab: View {
                          ".hwt kurduktan sonra saatte kadrana basılı tutup yenisini seç."))
             }
         }
-        .fileImporter(isPresented: $pickingFace, allowedContentTypes: [.data]) { result in
+        .fileImporter(isPresented: $pickingFace, allowedContentTypes: [.item]) { result in
             if case .success(let url) = result { link.installWatchFace(url, title: url.deletingPathExtension().lastPathComponent) }
         }
     }
@@ -871,7 +872,7 @@ private struct ReplaceSourcePicker: View {
                     Button(L("Cancel", "Vazgeç")) { onCancel() }
                 }
             }
-            .fileImporter(isPresented: $pickingFile, allowedContentTypes: [.data]) { result in
+            .fileImporter(isPresented: $pickingFile, allowedContentTypes: [.item]) { result in
                 if case .success(let url) = result { onPick(url) }
             }
         }
