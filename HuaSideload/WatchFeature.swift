@@ -54,6 +54,10 @@ protocol WatchFeatureHost: AnyObject {
     // Events from the watch wake the app in the background; this asks iOS for time until the work is done
     func inBackground(_ name: String, _ work: @escaping () async -> Void)
     func log(_ kind: LogKind, _ text: @autoclosure () -> String)
+    // v17 diagnostics
+    var p2pPacketCount: Int { get }
+    var lastPingResult: String { get }
+    func pingWatchAppFromFeature(_ package: String)
 }
 
 @MainActor

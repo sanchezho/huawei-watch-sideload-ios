@@ -25,6 +25,11 @@ final class MuseFeature: WatchFeature, ObservableObject {
 
     var watchPackages: [String] { ["com.sanchezho.muse.watch"] }
 
+    // v17 diagnostics, read by the section view
+    var p2pPacketCount: Int { host?.p2pPacketCount ?? 0 }
+    var lastPingResult: String { host?.lastPingResult ?? "Ping: sin host" }
+    func pingWatch() { host?.pingWatchAppFromFeature(watchPackages[0]) }
+
     func attach(to host: WatchFeatureHost) {
         self.host = host
     }
@@ -188,6 +193,16 @@ private struct MuseSectionView: View {
                     tokenDraft.trimmingCharacters(in: .whitespacesAndNewlines),
                     forKey: MuseFeature.tokenDefaultsKey)
             }
+            // The values live in WatchLink (not observed here): refresh once a second
+            TimelineView(.periodic(from: .now, by: 1)) { _ in
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("P2P pkts: \(feature.p2pPacketCount)")
+                    Text(feature.lastPingResult)
+                }
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+            }
+            Button("Ping P2P al reloj") { feature.pingWatch() }
             Text("Endpoint: \(MuseFeature.askEndpoint.absoluteString)")
                 .font(.caption2)
                 .foregroundStyle(.secondary)

@@ -116,6 +116,8 @@ final class HuaweiSession {
 
     // P2P data from apps on the watch (source package, data)
     var onAppMessage: ((String, [UInt8]) -> Void)?
+    // Called for every packet of the P2P service (0x34) the watch starts, before any check (diagnostics counter)
+    var onP2PPacket: (() -> Void)?
 
     // The watch asks for the title and artist of an uploaded music file (index, file name)
     var onMusicFileInfo: ((Int, String) -> Void)?
@@ -240,9 +242,9 @@ final class HuaweiSession {
         }
         if packet.serviceId == P2P.serviceId {
             let parsed = packet.tlv.flatMap { P2P.parse($0) }
-            if !isPaired || parsed == nil {
-                log(.info, "P2P ignored: isPaired=\(isPaired) parsed=\(parsed != nil) cmd=0x\(String(packet.commandId, radix: 16))")
-            }
+            // v17: always logged and counted, even when the packet is valid, so "nothing arrived" can be told from "arrived and failed"
+            log(.info, "P2P pkt 0x34 cmd=0x\(String(packet.commandId, radix: 16)) body=\(packet.body.count)B isPaired=\(isPaired) parsed=\(parsed != nil)")
+            onP2PPacket?()
         }
         if isPaired, packet.serviceId == P2P.serviceId, let tlv = packet.tlv, let message = P2P.parse(tlv) {
             handleP2P(message)

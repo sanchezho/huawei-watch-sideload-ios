@@ -24,6 +24,9 @@ struct LogEntry: Identifiable {
 final class WatchLink: NSObject, ObservableObject {
     // Kept as the raw state and turned into text when shown, so it follows a language change
     @Published private(set) var bluetoothManagerState: CBManagerState?
+    // v17 diagnostics: P2P packets (service 0x34) received from the watch, and the result of the last ping to the Muse watch app
+    @Published private(set) var p2pPacketCount = 0
+    @Published private(set) var lastPingResult = "Ping: sin enviar"
     var bluetoothState: String {
         switch bluetoothManagerState {
         case nil: return L("Starting…", "Başlatılıyor…")
@@ -188,6 +191,7 @@ final class WatchLink: NSObject, ObservableObject {
             self?.lastInstallStatus = status
             if (0...100).contains(status) { self?.lastInstallPercent = max(self?.lastInstallPercent ?? 0, status) }
         }
+        session.onP2PPacket = { [weak self] in self?.p2pPacketCount += 1 }
         session.onAppMessage = { [weak self] source, data in
             guard let self else { return }
             self.append(.info, "P2P rx source='\(source)' bytes=\(data.count) head=\(String(decoding: data.prefix(80), as: UTF8.self))")
@@ -578,8 +582,31 @@ final class WatchLink: NSObject, ObservableObject {
             self.features.forEach { $0.watchPaired() }
             try await self.refreshInfo(session)
             if !session.isLitePairing { Task { await self.offerNotificationIcon(session) } }
+            Task { await self.pingWatchApp("com.sanchezho.muse.watch") }
         }
     }
+
+    // MARK: P2P ping (v17)
+
+    // Ping to a watch app. Reply 0xCD = the watch knows the app; 0xCE = identity mismatch / app not available; timeout = no P2P answer
+    func pingWatchApp(_ package: String) async {
+        guard isPaired else { lastPingResult = "Ping: el reloj no está emparejado"; return }
+        lastPingResult = "Ping: enviando…"
+        let source = Bundle.main.bundleIdentifier ?? "com.sanchezho.huasideload"
+        let fingerprint = (WatchAppCatalog.app(for: package) ?? importedApps.first { $0.package == package })?.fingerprint
+        do {
+            let reply = try await session.p2p(kind: P2P.Kind.ping, source: source, destination: package,
+                                              destinationFingerprint: fingerprint, timeout: 6)
+            let code = reply.code ?? -1
+            let meaning = code == P2P.Code.pingReply ? "app presente" : (code == 0xCE ? "identidad no coincide" : "código inesperado")
+            lastPingResult = String(format: "Ping: respuesta 0x%X (%@)", code, meaning)
+            append(code == P2P.Code.pingReply ? .success : .error, "P2P ping \(package): \(lastPingResult)")
+        } catch {
+            lastPingResult = "Ping: sin respuesta (\(error))"
+            append(.error, "P2P ping \(package): \(lastPingResult)")
+        }
+    }
+
 
     // MARK: Notification icon (see NotificationIcon)
 
@@ -1580,6 +1607,10 @@ final class WatchLink: NSObject, ObservableObject {
 // MARK: - What features use from the core
 
 extension WatchLink: WatchFeatureHost {
+    func pingWatchAppFromFeature(_ package: String) {
+        inBackground("P2P ping") { await self.pingWatchApp(package) }
+    }
+
     func bridge(for package: String) -> WatchAppBridge? {
         if let bridge = bridges[package] { return bridge }
         guard let fingerprint = (WatchAppCatalog.app(for: package) ?? importedApps.first { $0.package == package })?.fingerprint else { return nil }
